@@ -401,7 +401,10 @@ func TestUnmarshalAppStats(t *testing.T) {
 	}
 	meta := cpu
 	meta.Data = nil
-	want := StatsMetric{Title: "CPU", Unit: "cores", Max: 0.5, WarnAbove: 0.325, CriticalAbove: 0.4}
+	want := StatsMetric{
+		Title: "CPU", Unit: "cores", Max: 0.5, WarnAbove: 0.325, CriticalAbove: 0.4,
+		Interval: StatsInterval{TickMilliseconds: 3600000, StartTimestamp: 1794009439173, EndTimestamp: 1794095839173},
+	}
 	if !reflect.DeepEqual(meta, want) {
 		t.Errorf("metric = %+v, want %+v", meta, want)
 	}
