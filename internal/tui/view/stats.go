@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -122,12 +123,13 @@ func (s statsView) help() string {
 // render draws the tab in width by height cells.
 func (s statsView) render(styles DetailStyles, stats runway.Stats, width, height int, interval string) string {
 	var b strings.Builder
-	b.WriteString(styles.Label.Render("Interval:") + styles.Value.Render(statsIntervalLabel(interval)) + "\n\n")
+	keys := stats.OrderedKeys()
+	b.WriteString(styles.Label.Render("Interval:") + styles.Value.Render(statsIntervalLabel(interval)) +
+		axisStyle(styles).Render(statsResolution(stats, keys)) + "\n\n")
 	if len(stats) == 0 {
 		b.WriteString("No stats available.\n")
 		return b.String()
 	}
-	keys := stats.OrderedKeys()
 	sel := min(s.cursor, len(keys)-1)
 	b.WriteString(renderOverview(styles, stats, keys, sel, s.pinned, width))
 	charted, chartH := s.chartLayout(stats, keys[sel], height-2-len(keys)-1)
@@ -277,6 +279,31 @@ func formatStatValue(v float64) string {
 		return strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64)
 	default:
 		return strconv.FormatFloat(v, 'g', 3, 64)
+	}
+}
+
+// statsResolution is a note on the spacing of the points, taken from the
+// first metric that reports it, or "" if none does.
+func statsResolution(stats runway.Stats, keys []string) string {
+	for _, k := range keys {
+		if ms := stats[k].Interval.TickMilliseconds; ms > 0 {
+			return " · " + formatStep(time.Duration(ms)*time.Millisecond) + " per point"
+		}
+	}
+	return ""
+}
+
+// formatStep formats the spacing between points in its largest whole unit.
+func formatStep(d time.Duration) string {
+	switch {
+	case d%time.Hour == 0:
+		return strconv.Itoa(int(d/time.Hour)) + "h"
+	case d%time.Minute == 0:
+		return strconv.Itoa(int(d/time.Minute)) + "m"
+	case d%time.Second == 0:
+		return strconv.Itoa(int(d/time.Second)) + "s"
+	default:
+		return d.String()
 	}
 }
 

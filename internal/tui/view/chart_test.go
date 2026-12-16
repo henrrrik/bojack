@@ -108,3 +108,42 @@ func TestTimeLabelLayout(t *testing.T) {
 		t.Errorf("7d layout = %q", got)
 	}
 }
+
+// windowed returns m with the interval the stats were requested for, in
+// local clock hours on the day flatMetric uses.
+func windowed(m runway.StatsMetric, fromHour, toHour int) runway.StatsMetric {
+	at := func(h int) int64 { return time.Date(2026, 11, 8, h, 0, 0, 0, time.Local).UnixMilli() }
+	m.Interval = runway.StatsInterval{TickMilliseconds: 5 * 60 * 1000, StartTimestamp: at(fromHour), EndTimestamp: at(toHour)}
+	return m
+}
+
+func TestChartSpansRequestedWindow(t *testing.T) {
+	// Data from 10:00 to 11:00, requested for 08:00 to 12:00.
+	lines := chartLines(t, windowed(flatMetric(10, 128), 8, 12), 60, 12)
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if !strings.HasPrefix(last, "08:00") || !strings.HasSuffix(last, "12:00") {
+		t.Errorf("time axis should span the requested window 08:00-12:00, got %q", last)
+	}
+}
+
+func TestChartKeepsPointsOutsideWindow(t *testing.T) {
+	// A window inside the data's range must not cut the data off.
+	m := flatMetric(10, 128)
+	at := func(min int) int64 { return time.Date(2026, 11, 8, 10, min, 0, 0, time.Local).UnixMilli() }
+	m.Interval = runway.StatsInterval{StartTimestamp: at(20), EndTimestamp: at(40)}
+	lines := chartLines(t, m, 60, 12)
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if !strings.HasPrefix(last, "10:00") || !strings.HasSuffix(last, "11:00") {
+		t.Errorf("time axis should still cover all the data 10:00-11:00, got %q", last)
+	}
+}
+
+func TestStackedChartsShareRequestedWindow(t *testing.T) {
+	late := windowed(flatMetric(0.1, 0.5), 8, 12)
+	late.Data = late.Data[6:] // starts at 10:30
+	full := windowed(flatMetric(700, 1024), 8, 12)
+	out := ansi.Strip(strings.Join(renderCharts(testDetailStyles(), []runway.StatsMetric{late, full}, 80, 10), "\n"))
+	if strings.Count(out, "08:00") != 2 || strings.Count(out, "12:00") != 2 {
+		t.Errorf("both charts should span the requested window 08:00-12:00:\n%s", out)
+	}
+}
