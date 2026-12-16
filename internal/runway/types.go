@@ -124,12 +124,21 @@ type Stats map[string]StatsMetric
 
 // StatsMetric is a single metric time series. Values are already in Unit.
 type StatsMetric struct {
-	Title         string       `json:"title"`
-	Unit          string       `json:"unit"`
-	Max           float64      `json:"max"`
-	WarnAbove     float64      `json:"warnAbove"`
-	CriticalAbove float64      `json:"criticalAbove"`
-	Data          []StatsPoint `json:"data"`
+	Title         string        `json:"title"`
+	Unit          string        `json:"unit"`
+	Max           float64       `json:"max"`
+	WarnAbove     float64       `json:"warnAbove"`
+	CriticalAbove float64       `json:"criticalAbove"`
+	Interval      StatsInterval `json:"interval"`
+	Data          []StatsPoint  `json:"data"`
+}
+
+// StatsInterval describes the window a metric series covers and the spacing
+// of its points.
+type StatsInterval struct {
+	TickMilliseconds int64 `json:"tickMilliseconds"`
+	StartTimestamp   int64 `json:"startTimestamp"` // milliseconds since epoch
+	EndTimestamp     int64 `json:"endTimestamp"`   // milliseconds since epoch
 }
 
 type StatsPoint struct {
