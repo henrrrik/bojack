@@ -17,6 +17,7 @@ type CommandExecutor interface {
 
 // Runner provides typed access to Runway CLI commands.
 type Runner interface {
+	CLIInfo(ctx context.Context) (CLIInfo, error)
 	AppList(ctx context.Context) ([]AppListEntry, error)
 	AppShow(ctx context.Context, appName string) (*AppDetail, error)
 	AppProcesses(ctx context.Context, appName string) ([]Process, error)
@@ -53,6 +54,60 @@ type Runner interface {
 	RegistryList(ctx context.Context) ([]Registry, error)
 	SSHKeyList(ctx context.Context) ([]SSHKey, error)
 	APIKeyList(ctx context.Context) ([]APIKey, error)
+}
+
+// CLIInfo identifies the runway CLI that commands are run with.
+type CLIInfo struct {
+	Version string
+	Path    string // where the binary was found, or "" if unknown
+}
+
+// BinaryLocator is implemented by executors that can say which binary they
+// run.
+type BinaryLocator interface {
+	BinaryPath() (string, error)
+}
+
+// BinaryPath finds the binary on PATH, as running a command would.
+func (e *ExecCommandExecutor) BinaryPath() (string, error) {
+	return exec.LookPath(e.binary)
+}
+
+// IsNotLoggedIn reports whether err is the CLI refusing a command because
+// no one is logged in ("Unauthorized: Please login first").
+func IsNotLoggedIn(err error) bool {
+	var cliErr *CLIError
+	if !errors.As(err, &cliErr) {
+		return false
+	}
+	m := strings.ToLower(cliErr.Message)
+	return strings.Contains(m, "unauthorized") || strings.Contains(m, "please login")
+}
+
+// IsNotInstalled reports whether err is the runway binary not being found.
+func IsNotInstalled(err error) bool {
+	return errors.Is(err, exec.ErrNotFound)
+}
+
+// cliVersion is the output of "version -o json".
+type cliVersion struct {
+	Version string `json:"version"`
+}
+
+// CLIInfo reports the CLI's version and where its binary is. If the binary
+// cannot be found, no command is run.
+func (r *CLIRunner) CLIInfo(ctx context.Context) (CLIInfo, error) {
+	var info CLIInfo
+	if loc, ok := r.exec.(BinaryLocator); ok {
+		path, err := loc.BinaryPath()
+		if err != nil {
+			return info, err
+		}
+		info.Path = path
+	}
+	v, err := runJSON[cliVersion](ctx, r.exec, "version", "-o", "json")
+	info.Version = v.Version
+	return info, err
 }
 
 // ExecCommandExecutor implements CommandExecutor using os/exec.

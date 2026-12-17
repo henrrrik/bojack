@@ -37,6 +37,7 @@ func TestCLICompat(t *testing.T) {
 		name string
 		run  func() (reflect.Type, error)
 	}{
+		{"version", call(func() (cliVersion, error) { return runJSON[cliVersion](ctx, rec, "version", "-o", "json") })},
 		{"app ls", call(func() ([]AppListEntry, error) { return r.AppList(ctx) })},
 		{"app show", call(func() (*AppDetail, error) { return r.AppShow(ctx, app) })},
 		{"app ps", call(func() ([]Process, error) { return r.AppProcesses(ctx, app) })},

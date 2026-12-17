@@ -1,9 +1,12 @@
 package view
 
 import (
+	"context"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/henrrrik/bojack/internal/msg"
+	"github.com/henrrrik/bojack/internal/runway"
 )
 
 // AppTitle names the app on the main menu and in the terminal title.
@@ -34,6 +37,9 @@ type MainMenuModel struct {
 	cursor int
 	width  int
 	height int
+	// cli is the latest check of the runway CLI, once cliChecked.
+	cli        msg.CLIStatusMsg
+	cliChecked bool
 }
 
 // NewMainMenuModel creates a new main menu model.
@@ -46,6 +52,8 @@ func (m MainMenuModel) Update(teaMsg tea.Msg) (MainMenuModel, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = teaMsg.Width
 		m.height = teaMsg.Height
+	case msg.CLIStatusMsg:
+		m.cli, m.cliChecked = teaMsg, true
 	case tea.KeyPressMsg:
 		switch teaMsg.String() {
 		case "up", "k":
@@ -100,6 +108,49 @@ func (m MainMenuModel) View() string {
 		}
 	}
 
-	s += "\n" + helpStyle.Render("enter: select | q: quit")
+	if status := m.cliStatus(); status != "" {
+		s += "\n" + status + "\n"
+	}
+	s += "\n" + helpStyle.Render("enter: select | r: check CLI | q: quit")
+	return s
+}
+
+// FetchCLIStatus returns a command that identifies the runway CLI and, if
+// it is there, checks for a session by listing the apps: the one command
+// known to be refused without one.
+func FetchCLIStatus(ctx context.Context, r runway.Runner) tea.Cmd {
+	return func() tea.Msg {
+		info, err := r.CLIInfo(ctx)
+		status := msg.CLIStatusMsg{Info: info, Err: err}
+		if err == nil {
+			_, listErr := r.AppList(ctx)
+			status.NotLoggedIn = runway.IsNotLoggedIn(listErr)
+		}
+		return status
+	}
+}
+
+// cliStatus renders what the CLI check found, or "" before it has finished:
+// the CLI's version and path, and anything that needs fixing.
+func (m MainMenuModel) cliStatus() string {
+	if !m.cliChecked {
+		return ""
+	}
+	line := lipgloss.NewStyle().PaddingLeft(1)
+	problem := line.Foreground(lipgloss.Color("196"))
+	switch {
+	case runway.IsNotInstalled(m.cli.Err):
+		return problem.Render("The runway CLI was not found on your PATH. Install it from https://runway.horse, then press r to check again.")
+	case m.cli.Err != nil:
+		return problem.Render("runway: " + m.cli.Err.Error())
+	}
+	s := "runway " + m.cli.Info.Version
+	if m.cli.Info.Path != "" {
+		s += " · " + m.cli.Info.Path
+	}
+	s = line.Foreground(lipgloss.Color("240")).Render(s)
+	if m.cli.NotLoggedIn {
+		s += "\n" + line.Foreground(lipgloss.Color("214")).Render("Not logged in to Runway. Run `runway login` in a terminal, then press r to check again.")
+	}
 	return s
 }

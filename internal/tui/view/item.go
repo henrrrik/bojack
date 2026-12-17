@@ -100,7 +100,7 @@ func (m ItemModel[T]) View() string {
 	case m.loading:
 		b.WriteString(m.spinner.View() + " Fetching " + m.noun + "...\n")
 	case m.err != nil:
-		b.WriteString(m.styles.Error.Render("Error: "+m.err.Error()) + "\n")
+		b.WriteString(m.styles.Error.Render("Error: "+errorText(m.err)) + "\n")
 	case m.item != nil:
 		b.WriteString(m.actions.withStatus(m.renderFields(m.fields(*m.item)), m.styles))
 	}

@@ -104,6 +104,17 @@ func FetchServiceStats(ctx context.Context, r runway.Runner, name, interval stri
 	}
 }
 
+// errorText is err's message, followed by what to do about it when known.
+func errorText(err error) string {
+	switch {
+	case runway.IsNotLoggedIn(err):
+		return err.Error() + ". Run `runway login` in a terminal and try again."
+	case runway.IsNotInstalled(err):
+		return err.Error() + ". Install the runway CLI from https://runway.horse and put it on your PATH."
+	}
+	return err.Error()
+}
+
 func renderHelp(style lipgloss.Style, items ...string) string {
 	result := ""
 	for i, item := range items {

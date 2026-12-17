@@ -145,7 +145,7 @@ func (m ListModel[T]) View() string {
 	case m.loading:
 		return m.spinner.View() + " Fetching " + m.noun + "..."
 	case m.err != nil:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("196")).Render("Error: "+m.err.Error()) +
+		return lipgloss.NewStyle().Foreground(lipgloss.Color("196")).Render("Error: "+errorText(m.err)) +
 			"\n\n" + renderHelp(m.styles.HelpBar, "r: refresh", "esc: back")
 	case len(m.items) == 0:
 		return "No " + m.noun + " found.\n\n" + renderHelp(m.styles.HelpBar, "r: refresh", "esc: back")

@@ -30,7 +30,8 @@ resizes, domain re-checks) always ask you to confirm first.
 ## Requirements
 
 - The [`runway` CLI](https://runway.horse) on your `PATH`, logged in (`runway login`).
-  Last checked against runway CLI 1.49.2.
+  Last checked against runway CLI 1.49.2. The main menu shows the version and path of
+  the CLI bojack found, and says so if it is missing or not logged in.
 
 ## Install / run
 
@@ -67,7 +68,7 @@ go run ./cmd/bojack
 | `t`                 | Logs: cycle time range (all / 1h / 6h / 24h / 7d) |
 | `l`                 | Logs: cycle line limit (100 / 500 / 1000) |
 | `/`                 | Lists: filter rows (enter: apply, esc: clear) |
-| `r`                 | Refresh                      |
+| `r`                 | Refresh (main menu: check the runway CLI again) |
 | `o`                 | Open app in browser          |
 | `R`                 | Restart app / service (asks to confirm with `y`) |
 | `B`                 | Service: create a backup (asks to confirm; not on dev plans) |

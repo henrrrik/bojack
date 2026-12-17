@@ -137,14 +137,19 @@ func NewModel(runner runway.Runner) Model {
 	}
 }
 
+// Init starts the check of the runway CLI shown on the main menu.
 func (m Model) Init() tea.Cmd {
-	return nil
+	return view.FetchCLIStatus(view.CmdContext(), m.runner)
 }
 
 func (m Model) Update(teaMsg tea.Msg) (tea.Model, tea.Cmd) {
 	switch teaMsg := teaMsg.(type) {
 	case tea.WindowSizeMsg:
 		return m.resize(teaMsg), nil
+	case msg.CLIStatusMsg:
+		// For the main menu, whichever view is open when the check ends.
+		m.mainMenu, _ = m.mainMenu.Update(teaMsg)
+		return m, nil
 	case msg.NavigateMsg:
 		return m.handleNavigate(teaMsg)
 	case msg.NavigateBackMsg:
@@ -242,7 +247,12 @@ func (m Model) viewClaimsKey(key string) bool {
 	return ok && c.ClaimsKey(key)
 }
 
+// handleRefresh reloads the current view; on the main menu, which has no
+// data of its own, it checks the runway CLI again.
 func (m Model) handleRefresh() (tea.Model, tea.Cmd) {
+	if m.currentView == msg.ViewMainMenu {
+		return m, m.Init()
+	}
 	param := m.currentParam()
 	return m.initView(m.currentView, param)
 }
