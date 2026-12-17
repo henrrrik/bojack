@@ -18,8 +18,12 @@ resizes, domain re-checks) always ask you to confirm first.
   warning and critical thresholds, with `│` marking the peak over the interval). Below that,
   a braille line chart of the selected metric (`↑`/`↓`) with time and value axes, scaled
   from 0 to the plan limit, with the thresholds drawn in. Pin a metric (`p`) to chart it
-  above the selected one, over the same time range, to compare them. Charts use
-  [ntcharts](https://github.com/NimbleMarkets/ntcharts).
+  above the selected one, over the same time range, to compare them. Charts span the
+  whole selected interval (1h to 30d), so a metric with data for only part of it shows
+  the gap, and the header gives the spacing of the data points (`1h per point`). Charts
+  use [ntcharts](https://github.com/NimbleMarkets/ntcharts).
+- **Logs:** app, build and system logs with a time range and line limit. Follow them
+  (`f`), or search the fetched lines (`/`).
 - **Services:** details, stats (including database metrics), config, backups and DSN.
   Backups need a paid service plan; dev plans have none.
 - **Volumes, Domains, Policies, Regions, Plans, Templates, Registries, SSH Keys, API Keys:**
@@ -118,7 +122,7 @@ its output format, update them first.
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new version heading and
    merge that in a PR.
-2. Tag `main` and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Tag `main` and push the tag, for example `git tag v0.3.0 && git push origin v0.3.0`.
 
 The Release workflow runs the tests and then [GoReleaser](https://goreleaser.com),
 which builds the binaries (with the version set via `-X main.version`) and publishes a
