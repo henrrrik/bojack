@@ -6,6 +6,11 @@ All notable changes to bojack. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the terminal UI libraries: Bubble Tea 2.4, Lip Gloss 2.1, Bubbles
+  2.2.2 and ntcharts 2.11.
+
 ## [0.1.2] - 2026-11-09
 
 ### Fixed
