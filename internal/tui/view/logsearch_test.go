@@ -1,6 +1,7 @@
 package view
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -161,5 +162,25 @@ func TestLogSearchLeavesActionPromptAlone(t *testing.T) {
 	m, _ = m.Update(key("/"))
 	if out := ansi.Strip(m.View()); strings.Contains(out, "Search:") {
 		t.Errorf("/ while an action is asking should not open a search:\n%s", out)
+	}
+}
+
+func TestLogSearchNeedsLoadedLogs(t *testing.T) {
+	loading := NewAppDetailModel("my-app", testDetailStyles(), 120, 24)
+	loading.activeTab = appLogsTab
+	if m := typeInto(t, loading, "/"); m.ClaimsKey("q") {
+		t.Error("/ should not open a search while the logs are loading, when it would not be visible")
+	}
+	failed, _ := loading.Update(msg.AppLogsResultMsg{Resource: msg.Resource{Name: "my-app"}, Options: loading.LogOptions(), Err: errors.New("boom")})
+	if m := typeInto(t, failed, "/"); m.ClaimsKey("q") {
+		t.Error("/ should not open a search over an error")
+	}
+}
+
+func TestLogSearchEscClearsWhileReloading(t *testing.T) {
+	m := typeInto(t, searchModel(), "/", "e", "r", "enter")
+	m, _ = m.Update(key("l")) // new limit: the logs reload
+	if m = typeInto(t, m, "esc"); m.ClaimsKey("esc") {
+		t.Error("esc should clear an applied search even while the logs reload")
 	}
 }

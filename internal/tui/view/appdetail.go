@@ -182,7 +182,7 @@ func (m AppDetailModel) applyLogs(r msg.AppLogsResultMsg) AppDetailModel {
 func (m AppDetailModel) handleKey(k tea.KeyPressMsg) (AppDetailModel, tea.Cmd) {
 	// The logs search comes first, since typing it uses the keys of every
 	// binding below, unless an action is already asking for something.
-	if m.activeTab == appLogsTab && !m.actions.claimsKeys() {
+	if m.logSearchUsable() {
 		if s, ok := m.logSearch.key(k); ok {
 			m.logSearch = s
 			return m, nil
@@ -201,6 +201,18 @@ func (m AppDetailModel) handleKey(k tea.KeyPressMsg) (AppDetailModel, tea.Cmd) {
 		return m.tabKey(k.String())
 	}
 	return m, nil
+}
+
+// logSearchUsable reports whether keys may go to the logs search: on the
+// logs tab with no action asking, and either a search already open or the
+// logs on screen to open one over (the search is drawn with them, so opened
+// over a spinner or an error it would take keys unseen).
+func (m AppDetailModel) logSearchUsable() bool {
+	if m.activeTab != appLogsTab || m.actions.claimsKeys() {
+		return false
+	}
+	open := m.logSearch.typing || m.logSearch.text != ""
+	return open || (m.loaded[appLogsTab] && m.errors[appLogsTab] == nil)
 }
 
 // tabActions are the actions offered on the active tab only.
