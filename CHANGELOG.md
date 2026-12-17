@@ -8,6 +8,10 @@ All notable changes to bojack. The format follows
 
 ### Changed
 
+- Stats charts span the whole selected interval, so a metric with data for
+  only part of it shows the gap instead of being stretched across the chart.
+- The Stats header shows the spacing of the data points, such as
+  `1h per point`.
 - Updated the terminal UI libraries: Bubble Tea 2.4, Lip Gloss 2.1, Bubbles
   2.2.2 and ntcharts 2.11.
 
