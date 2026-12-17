@@ -565,3 +565,70 @@ func TestConfigSetErrorsHideTheValue(t *testing.T) {
 		}
 	}
 }
+
+// locatingExecutor is a FakeExecutor that also reports where its binary is.
+type locatingExecutor struct {
+	*FakeExecutor
+	path string
+	err  error
+}
+
+func (l locatingExecutor) BinaryPath() (string, error) { return l.path, l.err }
+
+func TestCLIInfo(t *testing.T) {
+	fake := newFake(map[string][]byte{"version -o json": []byte(`{"version":"1.49.2"}`)})
+	info, err := NewCLIRunner(locatingExecutor{FakeExecutor: fake, path: "/opt/bin/runway"}).CLIInfo(context.Background())
+	if err != nil {
+		t.Fatalf("CLIInfo: %v", err)
+	}
+	if want := (CLIInfo{Version: "1.49.2", Path: "/opt/bin/runway"}); info != want {
+		t.Errorf("CLIInfo = %+v, want %+v", info, want)
+	}
+	// An executor that cannot say where its binary is still gives the version.
+	info, err = NewCLIRunner(fake).CLIInfo(context.Background())
+	if err != nil || info.Version != "1.49.2" || info.Path != "" {
+		t.Errorf("CLIInfo without a locator = %+v, %v", info, err)
+	}
+}
+
+func TestCLIInfoBinaryNotFound(t *testing.T) {
+	notFound := &exec.Error{Name: "runway", Err: exec.ErrNotFound}
+	fake := newFake(nil)
+	_, err := NewCLIRunner(locatingExecutor{FakeExecutor: fake, err: notFound}).CLIInfo(context.Background())
+	if !IsNotInstalled(err) {
+		t.Errorf("CLIInfo error = %v, want one IsNotInstalled accepts", err)
+	}
+	if fake.lastArgs != nil {
+		t.Errorf("no command should run when the binary is missing, ran %v", fake.lastArgs)
+	}
+}
+
+func TestIsNotLoggedIn(t *testing.T) {
+	// The message the CLI gives for "app ls -o json" with no session.
+	loggedOut := &CLIError{Message: "Unauthorized: Please login first", Err: errors.New("exit status 1")}
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"logged out", loggedOut, true},
+		{"wrapped", fmt.Errorf("app ls: %w", loggedOut), true},
+		{"other CLI error", &CLIError{Message: "app not found"}, false},
+		{"not a CLI error", errors.New("Unauthorized"), false},
+		{"nil", nil, false},
+	}
+	for _, tt := range tests {
+		if got := IsNotLoggedIn(tt.err); got != tt.want {
+			t.Errorf("%s: IsNotLoggedIn = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestIsNotInstalled(t *testing.T) {
+	if !IsNotInstalled(fmt.Errorf("run: %w", &exec.Error{Name: "runway", Err: exec.ErrNotFound})) {
+		t.Error("a missing binary should count as not installed")
+	}
+	if IsNotInstalled(errors.New("exit status 1")) || IsNotInstalled(nil) {
+		t.Error("other errors should not count as not installed")
+	}
+}

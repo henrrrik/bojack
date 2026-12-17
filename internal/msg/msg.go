@@ -28,6 +28,16 @@ const (
 	ViewVolumeDetail
 )
 
+// CLIStatusMsg reports the check of the runway CLI made at startup and on
+// refreshing the main menu.
+type CLIStatusMsg struct {
+	Info runway.CLIInfo
+	// Err is why the CLI could not be identified, e.g. it is not installed.
+	Err error
+	// NotLoggedIn is set if the CLI refused a command for lack of a session.
+	NotLoggedIn bool
+}
+
 // NavigateMsg requests a view transition.
 type NavigateMsg struct {
 	View  ViewID

@@ -558,3 +558,55 @@ func TestViewSetsWindowTitle(t *testing.T) {
 		t.Errorf("WindowTitle = %q, want %q", got, view.AppTitle)
 	}
 }
+
+// fakeCLIRunner fakes the calls the CLI check makes.
+type fakeCLIRunner struct {
+	runway.Runner
+	info    runway.CLIInfo
+	listErr error
+}
+
+func (f *fakeCLIRunner) CLIInfo(context.Context) (runway.CLIInfo, error) { return f.info, nil }
+
+func (f *fakeCLIRunner) AppList(context.Context) ([]runway.AppListEntry, error) {
+	return nil, f.listErr
+}
+
+func TestInitChecksCLI(t *testing.T) {
+	m := NewModel(&fakeCLIRunner{info: runway.CLIInfo{Version: "1.49.2", Path: "/opt/bin/runway"}})
+	cmd := m.Init()
+	if cmd == nil {
+		t.Fatal("Init should start the CLI check")
+	}
+	next, _ := m.Update(cmd())
+	if out := next.(Model).render(); !strings.Contains(out, "runway 1.49.2") || !strings.Contains(out, "/opt/bin/runway") {
+		t.Errorf("main menu should show the CLI after the check:\n%s", out)
+	}
+}
+
+func TestCLIStatusReachesMenuFromAnotherView(t *testing.T) {
+	m := NewModel(&fakeCLIRunner{})
+	m.currentView = msg.ViewAppDetail
+	next, _ := m.Update(msg.CLIStatusMsg{Info: runway.CLIInfo{Version: "1.49.2"}})
+	if out := next.(Model).mainMenu.View(); !strings.Contains(out, "runway 1.49.2") {
+		t.Errorf("a check that finishes after navigating away should still reach the menu:\n%s", out)
+	}
+}
+
+func TestRefreshOnMainMenuRechecksCLI(t *testing.T) {
+	r := &fakeCLIRunner{listErr: &runway.CLIError{Message: "Unauthorized: Please login first"}}
+	m := NewModel(r)
+	next, _ := m.Update(m.Init()())
+	if out := next.(Model).render(); !strings.Contains(out, "Not logged in") {
+		t.Fatalf("menu should say when not logged in:\n%s", out)
+	}
+	r.listErr = nil // the user logs in
+	next, cmd := next.(Model).Update(tea.KeyPressMsg{Code: 'r', Text: "r"})
+	if cmd == nil {
+		t.Fatal("r on the main menu should check the CLI again")
+	}
+	next, _ = next.(Model).Update(cmd())
+	if out := next.(Model).render(); strings.Contains(out, "Not logged in") {
+		t.Errorf("the notice should clear once logged in:\n%s", out)
+	}
+}

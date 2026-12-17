@@ -232,7 +232,7 @@ func (m ServiceDetailModel) renderActiveTab() string {
 		return m.spinner.View() + " Loading..."
 	}
 	if m.errors[m.activeTab] != nil {
-		return m.styles.Error.Render("Error: " + m.errors[m.activeTab].Error())
+		return m.styles.Error.Render("Error: " + errorText(m.errors[m.activeTab]))
 	}
 	switch m.activeTab {
 	case serviceInfoTab:

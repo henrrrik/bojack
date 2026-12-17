@@ -6,6 +6,13 @@ All notable changes to bojack. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The main menu shows the version and path of the `runway` CLI in use, and
+  says when it is missing or not logged in. `r` checks again.
+- Errors from a CLI that is not logged in, or not installed, say how to fix
+  it.
+
 ### Changed
 
 - Stats charts span the whole selected interval, so a metric with data for

@@ -194,7 +194,7 @@ func (p actionPrompt) status(styles DetailStyles) string {
 	case actionDone:
 		return styles.StatusUp.Render(p.text(p.active.done))
 	case actionFailed:
-		return styles.Error.Render(p.active.failed + ": " + p.err.Error())
+		return styles.Error.Render(p.active.failed + ": " + errorText(p.err))
 	}
 	return ""
 }
