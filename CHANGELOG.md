@@ -10,7 +10,6 @@ All notable changes to bojack. The format follows
 
 - Stats charts span the whole selected interval, so a metric with data for
   only part of it shows the gap instead of being stretched across the chart.
-  Needs runway CLI 1.49.2 or later.
 - The Stats header shows the spacing of the data points, such as
   `1h per point`.
 - Updated the terminal UI libraries: Bubble Tea 2.4, Lip Gloss 2.1, Bubbles
