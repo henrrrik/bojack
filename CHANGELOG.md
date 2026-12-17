@@ -12,6 +12,8 @@ All notable changes to bojack. The format follows
   says when it is missing or not logged in. `r` checks again.
 - Errors from a CLI that is not logged in, or not installed, say how to fix
   it.
+- Search within an app's logs: `/` on the Logs tab narrows the fetched lines
+  to those containing the text you type.
 
 ### Changed
 

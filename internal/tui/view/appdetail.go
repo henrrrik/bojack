@@ -28,6 +28,7 @@ type AppDetailModel struct {
 	actions       actionPrompt
 	follow        follower
 	logOptions    runway.LogOptions
+	logSearch     logSearch
 	revealSecrets bool
 	styles        DetailStyles
 	spinner       spinner.Model
@@ -96,6 +97,9 @@ func (m AppDetailModel) Update(teaMsg tea.Msg) (AppDetailModel, tea.Cmd) {
 		m.actions = m.actions.apply(teaMsg)
 	case tea.PasteMsg:
 		m.actions = m.actions.paste(teaMsg)
+		if m.activeTab == appLogsTab {
+			m.logSearch = m.logSearch.paste(teaMsg)
+		}
 	case msg.FollowTickMsg:
 		return m, m.onFollowTick(teaMsg)
 	case tea.KeyPressMsg:
@@ -176,6 +180,14 @@ func (m AppDetailModel) applyLogs(r msg.AppLogsResultMsg) AppDetailModel {
 }
 
 func (m AppDetailModel) handleKey(k tea.KeyPressMsg) (AppDetailModel, tea.Cmd) {
+	// The logs search comes first, since typing it uses the keys of every
+	// binding below, unless an action is already asking for something.
+	if m.logSearchUsable() {
+		if s, ok := m.logSearch.key(k); ok {
+			m.logSearch = s
+			return m, nil
+		}
+	}
 	if p, cmd, ok := m.actions.handleKey(k, m.appName, m.tabActions()...); ok {
 		m.actions = p
 		return m, cmd
@@ -191,6 +203,18 @@ func (m AppDetailModel) handleKey(k tea.KeyPressMsg) (AppDetailModel, tea.Cmd) {
 	return m, nil
 }
 
+// logSearchUsable reports whether keys may go to the logs search: on the
+// logs tab with no action asking, and either a search already open or the
+// logs on screen to open one over (the search is drawn with them, so opened
+// over a spinner or an error it would take keys unseen).
+func (m AppDetailModel) logSearchUsable() bool {
+	if m.activeTab != appLogsTab || m.actions.claimsKeys() {
+		return false
+	}
+	open := m.logSearch.typing || m.logSearch.text != ""
+	return open || (m.loaded[appLogsTab] && m.errors[appLogsTab] == nil)
+}
+
 // tabActions are the actions offered on the active tab only.
 func (m AppDetailModel) tabActions() []actionSpec {
 	switch m.activeTab {
@@ -203,9 +227,9 @@ func (m AppDetailModel) tabActions() []actionSpec {
 }
 
 // ClaimsKey claims every key while an action is asking for input or
-// confirmation.
-func (m AppDetailModel) ClaimsKey(string) bool {
-	return m.actions.claimsKeys()
+// confirmation, and the keys the logs search needs while it is open.
+func (m AppDetailModel) ClaimsKey(k string) bool {
+	return m.actions.claimsKeys() || (m.activeTab == appLogsTab && m.logSearch.claimsKey(k))
 }
 
 // tabKey handles keys specific to the active tab.
@@ -262,8 +286,22 @@ func (m AppDetailModel) View() string {
 		b.WriteString(m.follow.banner(m.styles) + "\n\n")
 	}
 	b.WriteString(m.actions.withStatus(m.renderActiveTab(), m.styles))
+	b.WriteString("\n" + renderHelp(m.styles.HelpBar, m.help()...))
+	return b.String()
+}
+
+// help lists the keys available on the active tab in its current state.
+func (m AppDetailModel) help() []string {
+	searching := m.activeTab == appLogsTab && m.logSearch.text != ""
+	if m.activeTab == appLogsTab && m.logSearch.typing {
+		return []string{"enter: apply", "esc: clear"}
+	}
 	help := append([]string{"tab: switch tab", "o: open"}, m.actions.help(m.tabActions()...)...)
-	help = append(help, "esc: back")
+	if searching {
+		help = append(help, "esc: clear search")
+	} else {
+		help = append(help, "esc: back")
+	}
 	if m.isLiveTab() {
 		help = append([]string{m.follow.help()}, help...)
 	}
@@ -273,10 +311,9 @@ func (m AppDetailModel) View() string {
 	case appConfigTab:
 		help = append([]string{revealHelp(m.revealSecrets)}, help...)
 	case appLogsTab:
-		help = append([]string{"a/b/s: toggle app/build/system", "t: range", "l: limit"}, help...)
+		help = append([]string{"a/b/s: toggle app/build/system", "t: range", "l: limit", filterKey + ": search"}, help...)
 	}
-	b.WriteString("\n" + renderHelp(m.styles.HelpBar, help...))
-	return b.String()
+	return help
 }
 
 // bodyHeight is the height left for the active tab.
@@ -395,12 +432,19 @@ func (m AppDetailModel) renderSharingTab() string {
 
 func (m AppDetailModel) renderLogsTab() string {
 	var b strings.Builder
-	b.WriteString(m.styles.Value.Render(logOptionsSummary(m.logOptions)) + "\n\n")
-	if len(m.logs) == 0 {
-		b.WriteString("No log entries.\n")
-		return b.String()
+	shown := m.logSearch.filter(m.logs)
+	b.WriteString(m.styles.Value.Render(logOptionsSummary(m.logOptions)) + "\n")
+	if status := m.logSearch.status(m.styles, len(shown), len(m.logs)); status != "" {
+		b.WriteString(status + "\n")
 	}
-	for _, entry := range m.logs {
+	b.WriteString("\n")
+	switch {
+	case len(m.logs) == 0:
+		b.WriteString("No log entries.\n")
+	case len(shown) == 0:
+		b.WriteString("No log lines match \"" + m.logSearch.text + "\".\n")
+	}
+	for _, entry := range shown {
 		fmt.Fprintf(&b, "  %s  [%s]  %s\n", entry.Time, entry.Type, entry.Content)
 	}
 	return b.String()
