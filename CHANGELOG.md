@@ -6,6 +6,8 @@ All notable changes to bojack. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - The main menu shows the version and path of the `runway` CLI in use, and
@@ -76,7 +78,8 @@ First release. Checked against runway CLI 1.49.0.
 - `--version` flag.
 - Release binaries for Linux, macOS and Windows.
 
-[Unreleased]: https://github.com/henrrrik/bojack/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/henrrrik/bojack/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/henrrrik/bojack/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/henrrrik/bojack/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/henrrrik/bojack/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/henrrrik/bojack/releases/tag/v0.1.0
