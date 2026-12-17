@@ -30,7 +30,7 @@ resizes, domain re-checks) always ask you to confirm first.
 ## Requirements
 
 - The [`runway` CLI](https://runway.horse) on your `PATH`, logged in (`runway login`).
-  Last checked against runway CLI 1.49.0.
+  Last checked against runway CLI 1.49.2.
 
 ## Install / run
 
