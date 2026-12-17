@@ -67,6 +67,7 @@ go run ./cmd/bojack
 | `a` / `b` / `s`     | Logs: toggle app / build / system logs |
 | `t`                 | Logs: cycle time range (all / 1h / 6h / 24h / 7d) |
 | `l`                 | Logs: cycle line limit (100 / 500 / 1000) |
+| `/`                 | Logs: search the fetched lines (enter: apply, esc: clear) |
 | `/`                 | Lists: filter rows (enter: apply, esc: clear) |
 | `r`                 | Refresh (main menu: check the runway CLI again) |
 | `o`                 | Open app in browser          |

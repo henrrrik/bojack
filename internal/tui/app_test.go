@@ -610,3 +610,25 @@ func TestRefreshOnMainMenuRechecksCLI(t *testing.T) {
 		t.Errorf("the notice should clear once logged in:\n%s", out)
 	}
 }
+
+func TestLogSearchKeysReachAppBeforeGlobalKeys(t *testing.T) {
+	result, _ := NewModel(&fakeStatsRunner{}).handleNavigate(msg.NavigateMsg{View: msg.ViewAppDetail, Param: "terry"})
+	result, _ = result.Update(msg.AppLogsResultMsg{Resource: msg.Resource{Name: "terry"},
+		Logs: []runway.LogEntry{{Content: "hello"}}, Options: view.DefaultLogOptions})
+	for range 6 { // Info to Logs
+		result, _ = result.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	}
+	result = pressKeys(result, "/", "q", "r", "o")
+	m := result.(Model)
+	if m.currentView != msg.ViewAppDetail || !strings.Contains(m.View().Content, "Search: qro") {
+		t.Fatalf("q, r and o should type into the logs search, view=%d:\n%s", m.currentView, m.View().Content)
+	}
+	result, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if m = result.(Model); m.currentView != msg.ViewAppDetail || strings.Contains(m.View().Content, "Search:") {
+		t.Fatalf("first esc should clear the search and stay, view=%d", m.currentView)
+	}
+	result, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if result.(Model).currentView != msg.ViewMainMenu {
+		t.Error("second esc should go back")
+	}
+}
