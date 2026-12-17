@@ -59,14 +59,15 @@ type chartFrame struct {
 	labelW     int
 }
 
-// newChartFrame spans every metric's data; ok is false if none has any.
+// newChartFrame spans every metric's time range; ok is false if none has
+// any data.
 func newChartFrame(metrics []runway.StatsMetric, rows int) (f chartFrame, ok bool) {
 	for _, m := range metrics {
 		if len(m.Data) == 0 {
 			continue
 		}
 		pts := sortedPoints(m.Data)
-		s, e := pointTime(pts[0]), pointTime(pts[len(pts)-1])
+		s, e := metricSpan(m, pts)
 		if !ok || s.Before(f.start) {
 			f.start = s
 		}
@@ -80,6 +81,26 @@ func newChartFrame(metrics []runway.StatsMetric, rows int) (f chartFrame, ok boo
 		f.end = f.start.Add(time.Minute)
 	}
 	return f, ok
+}
+
+// metricSpan is the time range to chart for m, whose points pts are sorted
+// and not empty: the window the stats were requested for, widened to hold
+// any point outside it. That way a series that starts late shows its gap
+// instead of being stretched over the chart. Without a window (older CLIs
+// don't report one) it is the range of the data.
+func metricSpan(m runway.StatsMetric, pts []runway.StatsPoint) (start, end time.Time) {
+	start, end = pointTime(pts[0]), pointTime(pts[len(pts)-1])
+	iv := m.Interval
+	if iv.EndTimestamp <= iv.StartTimestamp {
+		return start, end
+	}
+	if s := time.UnixMilli(iv.StartTimestamp); s.Before(start) {
+		start = s
+	}
+	if e := time.UnixMilli(iv.EndTimestamp); e.After(end) {
+		end = e
+	}
+	return start, end
 }
 
 func tickLabelWidth(yMax float64, rows int) int {

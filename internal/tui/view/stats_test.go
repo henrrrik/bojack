@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/henrrrik/bojack/internal/runway"
@@ -194,5 +195,36 @@ func TestStatsKeysBeforeDataArrives(t *testing.T) {
 	_ = s.render(testDetailStyles(), twoMetrics(), 100, 30, "24h")
 	if s, _ = s.key("p", keys); s.pinned != keys[0] {
 		t.Errorf("pinned = %q, want the first metric %q", s.pinned, keys[0])
+	}
+}
+
+func TestStatsHeaderShowsResolution(t *testing.T) {
+	stats := twoMetrics()
+	for k, m := range stats {
+		stats[k] = windowed(m, 8, 12)
+	}
+	out := ansi.Strip(statsView{}.render(testDetailStyles(), stats, 100, 30, "24h"))
+	header := strings.Split(out, "\n")[0]
+	if !intervalLineRE.MatchString(header) || !strings.Contains(header, "5m per point") {
+		t.Errorf("header should show the interval and its resolution, got %q", header)
+	}
+	plain := ansi.Strip(statsView{}.render(testDetailStyles(), twoMetrics(), 100, 30, "24h"))
+	if strings.Contains(plain, "per point") {
+		t.Errorf("stats without an interval should not show a resolution:\n%s", plain)
+	}
+}
+
+func TestFormatStep(t *testing.T) {
+	tests := []struct {
+		in   time.Duration
+		want string
+	}{
+		{time.Minute, "1m"}, {5 * time.Minute, "5m"}, {time.Hour, "1h"}, {6 * time.Hour, "6h"},
+		{30 * time.Second, "30s"}, {90 * time.Minute, "90m"}, {1500 * time.Millisecond, "1.5s"},
+	}
+	for _, tt := range tests {
+		if got := formatStep(tt.in); got != tt.want {
+			t.Errorf("formatStep(%v) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }
