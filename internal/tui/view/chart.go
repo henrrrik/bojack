@@ -1,6 +1,7 @@
 package view
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -12,7 +13,8 @@ import (
 )
 
 // Data set names; ntcharts draws them in sorted order, so the series is
-// drawn last, on top of the threshold lines.
+// drawn last, on top of the threshold lines. The series is one set per
+// unbroken run of points, named chartSeriesSet plus the run's number.
 const (
 	chartWarnSet     = "1-warn"
 	chartCriticalSet = "2-critical"
@@ -154,12 +156,40 @@ func plotSeries(styles DetailStyles, metric runway.StatsMetric, pts []runway.Sta
 	}
 	threshold(chartWarnSet, metric.WarnAbove, styles.StatusWarn.Faint(true))
 	threshold(chartCriticalSet, metric.CriticalAbove, styles.StatusDown.Faint(true))
-	c.SetDataSetStyle(chartSeriesSet, styles.Sparkline)
-	for _, p := range pts {
-		c.PushDataSet(chartSeriesSet, timeserieslinechart.TimePoint{Time: pointTime(p), Value: p.Value})
+	// ntcharts joins every point of a data set, so each run is its own set.
+	for i, run := range splitAtGaps(pts, metric.Interval.TickMilliseconds) {
+		set := fmt.Sprintf("%s-%04d", chartSeriesSet, i)
+		c.SetDataSetStyle(set, styles.Sparkline)
+		for _, p := range run {
+			c.PushDataSet(set, timeserieslinechart.TimePoint{Time: pointTime(p), Value: p.Value})
+		}
 	}
 	c.DrawBrailleAll()
 	return c.View()
+}
+
+// gapTicks is how far apart, in ticks, two points must be for the line
+// between them to be left out. Points are a tick apart when none is missing;
+// the margin allows for jitter in their timestamps.
+const gapTicks = 1.5
+
+// splitAtGaps cuts sorted points into the runs to draw as unbroken lines: a
+// run ends where the next point is more than gapTicks ticks away, so missing
+// data shows as a gap rather than a straight line across it. Without a tick
+// (older CLIs don't report one) the points stay in one run.
+func splitAtGaps(pts []runway.StatsPoint, tick int64) [][]runway.StatsPoint {
+	var runs [][]runway.StatsPoint
+	start := 0
+	for i := 1; i < len(pts); i++ {
+		if tick > 0 && float64(pts[i].Timestamp-pts[i-1].Timestamp) > gapTicks*float64(tick) {
+			runs = append(runs, pts[start:i])
+			start = i
+		}
+	}
+	if start < len(pts) {
+		runs = append(runs, pts[start:])
+	}
+	return runs
 }
 
 func sortedPoints(data []runway.StatsPoint) []runway.StatsPoint {

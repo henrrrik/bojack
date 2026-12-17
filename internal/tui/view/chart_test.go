@@ -1,6 +1,7 @@
 package view
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -145,5 +146,98 @@ func TestStackedChartsShareRequestedWindow(t *testing.T) {
 	out := ansi.Strip(strings.Join(renderCharts(testDetailStyles(), []runway.StatsMetric{late, full}, 80, 10), "\n"))
 	if strings.Count(out, "08:00") != 2 || strings.Count(out, "12:00") != 2 {
 		t.Errorf("both charts should span the requested window 08:00-12:00:\n%s", out)
+	}
+}
+
+// minuteMetric has a point per minute of value v from 10:00, for the given
+// minutes, and a one-minute tick unless noTick.
+func minuteMetric(v float64, minutes []int, noTick bool) runway.StatsMetric {
+	start := time.Date(2026, 11, 8, 10, 0, 0, 0, time.Local).UnixMilli()
+	m := runway.StatsMetric{Max: 128}
+	for _, min := range minutes {
+		m.Data = append(m.Data, runway.StatsPoint{Timestamp: start + int64(min)*60*1000, Value: v})
+	}
+	if !noTick {
+		m.Interval.TickMilliseconds = 60 * 1000
+	}
+	return m
+}
+
+func minutes(ranges ...[2]int) []int {
+	var out []int
+	for _, r := range ranges {
+		for i := r[0]; i <= r[1]; i++ {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// plotRuns returns the lengths of the runs of drawn cells in the plot row
+// that holds the line, left to right.
+func plotRuns(t *testing.T, m runway.StatsMetric, w, h int) []int {
+	t.Helper()
+	lines := chartLines(t, m, w, h)
+	row := rowWithBraille(lines)
+	if row < 0 {
+		t.Fatalf("nothing drawn:\n%s", strings.Join(lines, "\n"))
+	}
+	var runs []int
+	n := 0
+	for _, r := range lines[row] + " " {
+		if r > 0x2800 && r <= 0x28FF {
+			n++
+		} else if n > 0 {
+			runs, n = append(runs, n), 0
+		}
+	}
+	return runs
+}
+
+func TestSplitAtGaps(t *testing.T) {
+	pts := minuteMetric(1, minutes([2]int{0, 2}, [2]int{4, 4}, [2]int{10, 11}), false).Data
+	var got []int
+	for _, run := range splitAtGaps(pts, 60*1000) {
+		got = append(got, len(run))
+	}
+	// 2 to 4 is two ticks apart: a gap, as is 4 to 10.
+	if want := []int{3, 1, 2}; !reflect.DeepEqual(got, want) {
+		t.Errorf("run lengths = %v, want %v", got, want)
+	}
+	if runs := splitAtGaps(pts, 0); len(runs) != 1 || len(runs[0]) != len(pts) {
+		t.Errorf("without a tick the points should stay in one run, got %d runs", len(runs))
+	}
+	if runs := splitAtGaps(nil, 60*1000); len(runs) != 0 {
+		t.Errorf("no points should give no runs, got %d", len(runs))
+	}
+}
+
+func TestChartBreaksLineAtGap(t *testing.T) {
+	// A point a minute for two hours, with 40 to 80 missing.
+	mins := minutes([2]int{0, 39}, [2]int{81, 120})
+	runs := plotRuns(t, minuteMetric(70, mins, false), 64, 12)
+	if len(runs) != 2 {
+		t.Errorf("the line should be drawn in two parts around the gap, got runs %v", runs)
+	}
+	if joined := plotRuns(t, minuteMetric(70, mins, true), 64, 12); len(joined) != 1 {
+		t.Errorf("without a tick the line should be joined as before, got runs %v", joined)
+	}
+}
+
+func TestChartDrawsLonePointBetweenGaps(t *testing.T) {
+	mins := minutes([2]int{0, 39}, [2]int{60, 60}, [2]int{81, 120})
+	if runs := plotRuns(t, minuteMetric(70, mins, false), 64, 12); len(runs) != 3 {
+		t.Errorf("a lone point between two gaps should still be drawn, got runs %v", runs)
+	}
+}
+
+func TestChartKeepsBothSidesOfNarrowGap(t *testing.T) {
+	// 14 plot columns for two hours: the gap from 62 to 67 is inside one
+	// cell, which must keep the dots of both parts.
+	mins := minutes([2]int{0, 62}, [2]int{67, 120})
+	split := chartLines(t, minuteMetric(70, mins, false), 18, 12)
+	joined := chartLines(t, minuteMetric(70, mins, true), 18, 12)
+	if a, b := strings.Join(split, "\n"), strings.Join(joined, "\n"); a != b {
+		t.Errorf("a gap too narrow to see should not lose dots:\nsplit:\n%s\njoined:\n%s", a, b)
 	}
 }

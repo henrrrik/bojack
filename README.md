@@ -17,7 +17,8 @@ resizes, domain re-checks) always ask you to confirm first.
   limit and a usage gauge (`━━━━──│───  41%`: filled to the latest value, coloured by the
   warning and critical thresholds, with `│` marking the peak over the interval). Below that,
   a braille line chart of the selected metric (`↑`/`↓`) with time and value axes, scaled
-  from 0 to the plan limit, with the thresholds drawn in. Pin a metric (`p`) to chart it
+  from 0 to the plan limit, with the thresholds drawn in. The line is broken where data
+  points are missing. Pin a metric (`p`) to chart it
   above the selected one, over the same time range, to compare them. Charts use
   [ntcharts](https://github.com/NimbleMarkets/ntcharts).
 - **Services:** details, stats (including database metrics), config, backups and DSN.

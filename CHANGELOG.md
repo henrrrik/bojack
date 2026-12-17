@@ -8,6 +8,8 @@ All notable changes to bojack. The format follows
 
 ### Changed
 
+- Stats charts leave a gap where data points are missing, instead of drawing a
+  straight line across it.
 - Stats charts span the whole selected interval, so a metric with data for
   only part of it shows the gap instead of being stretched across the chart.
 - The Stats header shows the spacing of the data points, such as
